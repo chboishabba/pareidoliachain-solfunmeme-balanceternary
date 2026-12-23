@@ -1,0 +1,14 @@
+:root {
+  --color-primary: #e99b63;
+  --color-primary-contrast: #101c2b;
+  --color-bg: #101c2b;
+  --color-surface: #172638;
+  --color-text: #f0eee8;
+  --color-muted: #93a0aa;
+  --color-line: rgba(205, 218, 224, 0.13);
+  --color-accent: #d5ee8a;
+  --font-heading: 'Space Grotesk', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --radius: 12px;
+}
