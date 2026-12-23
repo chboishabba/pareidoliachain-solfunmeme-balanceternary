@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101c2b">
+  <meta name="description" content="Mine improbable SHA-256 patterns and watch each hash become a deterministic little face.">
+  <title>Pareidolia Chain — Proof of Pattern</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+
+<body class="min-h-screen bg-[var(--color-bg)] font-[var(--font-body)] text-[var(--color-text)] antialiased">
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="site-header relative z-10">
+    <a class="brand" href="/" aria-label="Pareidolia Chain home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span>pattern<span class="brand-light">/chain</span></span>
+    </a>
+    <div class="header-note"><span class="live-dot"></span> PROOF OF PATTERN <span class="header-divider">·</span> SHA-256</div>
+    <a class="header-link" href="#how-it-works">How it works <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main class="relative z-10 mx-auto w-full max-w-6xl px-5 pb-20 pt-12 sm:px-8 sm:pt-16">
+    <section class="intro">
+      <div class="eyebrow"><span>01</span> A SMALL EXPERIMENT IN COINCIDENCE</div>
+      <h1>Find a face<br class="sm:hidden"> in the <span>noise.</span></h1>
+      <p class="intro-copy">Every hash is a little universe. Grind through them until one looks improbable enough to keep — then see what it was trying to say.</p>
+    </section>
+
+    <section class="workspace" aria-label="Mining studio">
+      <div class="art-panel">
+        <div class="panel-topline"><span><span class="tiny-square"></span> THE SPECIMEN</span><span id="previewLabel">PREVIEW · GENESIS</span></div>
+        <div class="art-frame">
+          <canvas id="big" width="640" height="640" role="img" aria-label="A deterministic pixel-art face generated from the selected hash"></canvas>
+          <div class="frame-corner corner-tl"></div>
+          <div class="frame-corner corner-tr"></div>
+          <div class="frame-corner corner-bl"></div>
+          <div class="frame-corner corner-br"></div>
+        </div>
+        <div class="specimen-caption"><span>FIG. <b id="figureNo">00</b> / MIRRORED SIGNAL</span><span id="specimenMood">WAITING FOR A PATTERN</span></div>
+        <div class="hash-card">
+          <div class="hash-card-head"><span>SPECIMEN HASH</span><button class="copy-button" id="copyHash" type="button" disabled><svg viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="6" y="6" width="10" height="11" rx="1.5"></rect>
+                <path d="M13 6V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v8A1.5 1.5 0 0 0 4.5 14H6"></path>
+              </svg><span>Copy</span></button></div>
+          <div id="addr" class="hash-value">No hash selected yet<span class="hash-sub">Start mining to find your first pattern.</span></div>
+        </div>
+        <div class="specimen-actions">
+          <button id="bookmarkFace" class="utility-button" type="button" disabled>☆ <span>Save to book</span></button>
+          <button id="shareFace" class="utility-button" type="button" disabled>↗ <span>Share this face</span></button>
+        </div>
+        <div id="sharePanel" class="share-panel" hidden>
+          <label class="field-label" for="faceUrl">Share URL</label>
+          <div class="share-url-row"><input id="faceUrl" class="field-control" type="text" readonly><button id="copyFaceUrl" class="small-action" type="button">Copy</button></div>
+          <div class="qr-layout"><div id="faceQr" class="qr-code" aria-label="QR code for this face"></div><p>Scan to open this exact face and generator.</p></div>
+          <div class="qr-export-tools">
+            <label class="qr-overlay-toggle"><input id="qrFaceOverlay" type="checkbox" checked> <span>Find a face in the QR</span></label>
+            <div class="qr-export-row"><label for="qrExportSize">PNG size</label><select id="qrExportSize" class="field-control"><option value="256">256 px</option><option value="512" selected>512 px</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select><button id="exportQr" class="small-action" type="button">Download QR</button></div>
+            <p class="qr-export-note">The PNG includes the face address and a scan-ready QR code.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <div class="panel-topline"><span><span class="tiny-square coral"></span> THE WORKBENCH</span><span>SETUP / 01</span></div>
+        <label class="field-label" for="seed">Your starting phrase <span>01</span></label>
+        <textarea id="seed" class="field-control" rows="2" spellcheck="false">day after day they pour forth speech</textarea>
+        <p class="field-hint">This phrase is woven into every candidate hash.</p>
+
+        <label class="field-label version-label" for="ver">Face generator <span>02</span></label>
+        <div class="select-wrap"><select id="ver" class="field-control"></select><svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m5 7.5 5 5 5-5"></path>
+          </svg></div>
+        <div id="gcid" class="fingerprint">Fingerprint calculating…</div>
+        <div class="paste-share">
+          <label class="field-label" for="pasteUrl">Open a link or hash <span>↙</span></label>
+          <div class="share-url-row"><input id="pasteUrl" class="field-control" type="text" placeholder="Paste a share link or 64-character hash" autocomplete="off" spellcheck="false"><button id="loadUrl" class="small-action" type="button">Open</button></div>
+          <p id="loadMessage" class="field-hint" aria-live="polite">Paste a face/book link or a 64-character SHA-256 hash.</p>
+        </div>
+
+        <div class="rule"></div>
+        <div class="mining-intro">
+          <div>
+            <div class="eyebrow small-eyebrow">THE SEARCH</div>
+            <p>Each find must outscore the last.</p>
+          </div>
+          <div class="target-mark" aria-hidden="true">✳</div>
+        </div>
+        <button id="go" class="mine-button" type="button"><span class="button-symbol" aria-hidden="true">▶</span><span>Start mining</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+        <div class="status-row"><span id="statusDot" class="status-dot"></span><span id="stat" role="status" aria-live="polite">Ready when you are.</span></div>
+        <div class="stats-grid">
+          <div class="stat-cell"><span>HASHES TRIED</span><strong id="tries">0</strong></div>
+          <div class="stat-cell"><span>BEST PATTERN</span><strong id="bestScore">— <small>bits</small></strong></div>
+          <div class="stat-cell"><span>BLOCKS FOUND</span><strong id="blockCount">0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="drawing-section" aria-labelledby="drawingTitle">
+      <div class="section-heading">
+        <div><div class="eyebrow"><span>✎</span> DRAWING MODE</div><h2 id="drawingTitle">Sketch a pattern</h2></div>
+        <p>Draw a mirrored pixel pattern, then search hashes for the closest match. Name it and share the drawing with its best find.</p>
+      </div>
+      <div class="drawing-workspace">
+        <div class="drawing-board-wrap">
+          <div class="drawing-toolbar"><span>16 × 16 MIRRORED GRID</span><div><button id="drawMode" class="small-action" type="button" aria-pressed="true">✦ Draw</button><button id="clearDrawing" class="small-action" type="button">Clear</button></div></div>
+          <canvas id="drawingCanvas" width="320" height="320" aria-label="Mirrored pixel drawing canvas. Tap or drag to draw."></canvas>
+          <p class="field-hint">Each brush stroke mirrors across the center. Tap or drag to shape your pattern.</p>
+        </div>
+        <div class="drawing-tools">
+          <label class="field-label" for="drawingName">Give your pattern a name</label>
+          <input id="drawingName" class="field-control" maxlength="48" value="Untitled pattern" placeholder="A name for your pattern">
+          <button id="findDrawing" class="mine-button" type="button"><span class="button-symbol" aria-hidden="true">▶</span><span>Find this pattern</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+          <div id="drawingStatus" class="drawing-status" role="status" aria-live="polite">Ready to search. The closest match improves as hashes are tried.</div>
+          <div class="drawing-result"><canvas id="drawingFace" width="160" height="160" aria-label="Best matching hash-generated face"></canvas><div><span class="result-label">BEST HASH MATCH</span><strong id="drawingMatch">No match yet</strong><code id="drawingHash">Start a search to find a match.</code></div></div>
+          <div class="specimen-actions drawing-actions"><button id="saveDrawing" class="utility-button" type="button">☆ <span>Save pattern</span></button><button id="shareDrawing" class="utility-button" type="button">↗ <span>Share pattern</span></button></div>
+          <div id="drawingSharePanel" class="share-panel" hidden><label class="field-label" for="drawingUrl">Named pattern link</label><div class="share-url-row"><input id="drawingUrl" class="field-control" type="text" readonly><button id="copyDrawingUrl" class="small-action" type="button">Copy</button></div></div>
+        </div>
+      </div>
+      <div class="saved-drawings"><div class="saved-drawings-head"><div class="eyebrow small-eyebrow">YOUR NAMED PATTERNS <span id="drawingCount">0</span></div><button id="shareDrawingBook" class="small-action" type="button">Share pattern book</button></div><div id="drawingBook" class="drawing-book"></div></div>
+    </section>
+
+    <section class="chain-section" aria-labelledby="chainTitle">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow"><span>02</span> THE LEDGER</div>
+          <h2 id="chainTitle">Pattern chain <span id="chainCount" class="count-pill">0</span></h2>
+        </div>
+        <div class="ledger-tools"><p>Every block beats the one before it.<br>Choose any find to revisit its face.</p><button id="shareBook" class="utility-button" type="button">↗ <span>Share saved book</span></button></div>
+      </div>
+      <div id="emptyState" class="empty-state"><span class="empty-glyph" aria-hidden="true">◌</span>
+        <div><strong>The chain starts with a coincidence.</strong>
+          <p>Your first mined block will appear here.</p>
+        </div><span class="empty-index">BLOCK —</span>
+      </div>
+      <ol id="chain" class="chain-list" aria-label="Mined blocks, newest first"></ol>
+    </section>
+
+    <section class="saved-section" aria-labelledby="savedTitle">
+      <div class="section-heading saved-heading">
+        <div><div class="eyebrow"><span>☆</span> YOUR COLLECTION</div><h2 id="savedTitle">Saved faces <span id="savedCount" class="count-pill">0</span></h2></div>
+        <p>Keep the patterns you want to return to.<br>Saved on this device.</p>
+      </div>
+      <div id="savedEmpty" class="empty-state"><span class="empty-glyph" aria-hidden="true">☆</span><div><strong>Your book is waiting for its first face.</strong><p>Save a selected face to start your collection.</p></div><span class="empty-index">BOOK —</span></div>
+      <ol id="savedList" class="chain-list" aria-label="Saved faces"></ol>
+    </section>
+
+    <section id="how-it-works" class="how-section">
+      <div class="eyebrow"><span>03</span> A NOTE ON THE METHOD</div>
+      <div class="how-grid">
+        <h2>Coincidence,<br>made visible.</h2>
+        <p>We hash your phrase, its parent and a changing nonce with SHA-256. Repeated digits, palindromes and little pockets of hex-speak earn a score. Each block must beat its predecessor. The winning digest is then translated into a mirrored pixel portrait — always the same face for the same hash and generator.</p>
+      </div>
+      <div class="method-footer"><span>NOT CURRENCY. NOT CRYPTO MINING.</span><span>JUST PATTERN, PATIENCE &amp; A LITTLE PAREIDOLIA.</span></div>
+    </section>
+    <footer class="site-footer"><a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span><span>pattern<span class="brand-light">/chain</span></span></a><span>A tiny machine for finding meaning in noise.</span><span>V 0.3.0</span></footer>
+  </main>
+</body>
+
+</html>
