@@ -137,8 +137,39 @@ function normalizeBlock(value) {
   };
 }
 
+const textEncoder = new TextEncoder();
+const HASH_CANDIDATE_SCHEMA = textEncoder.encode('pareidolia-chain-sha256-candidate-v2');
+
+async function digestBytes(value) {
+  const bytes = value instanceof Uint8Array ? value : textEncoder.encode(value);
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+}
+
 async function digest(text) {
-  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))];
+  return [...await digestBytes(text)];
+}
+
+// Build the mining message once per candidate as a canonical binary record.
+// This removes repeated string formatting and TextEncoder work while retaining
+// the same SHA-256 random-oracle boundary: parent, seed and nonce all remain
+// explicit inputs. The nonce is fixed-width so delimiter ambiguity disappears.
+function miningCandidateMessage(parentDigest, seedBytes, nonceValue) {
+  const message = new Uint8Array(
+    HASH_CANDIDATE_SCHEMA.length + 1 + 32 + 4 + seedBytes.length + 8
+  );
+  const view = new DataView(message.buffer);
+  let offset = 0;
+  message.set(HASH_CANDIDATE_SCHEMA, offset); offset += HASH_CANDIDATE_SCHEMA.length;
+  message[offset++] = 2;
+  message.set(parentDigest, offset); offset += 32;
+  view.setUint32(offset, seedBytes.length, true); offset += 4;
+  message.set(seedBytes, offset); offset += seedBytes.length;
+  view.setBigUint64(offset, BigInt(nonceValue), true);
+  return message;
+}
+
+async function miningCandidateDigest(parentDigest, seedBytes, nonceValue) {
+  return digestBytes(miningCandidateMessage(parentDigest, seedBytes, nonceValue));
 }
 const toHex = bytes => bytes.map(byte => byte.toString(16).padStart(2, '0')).join('');
 
@@ -435,15 +466,16 @@ async function mine(runId) {
   while (mining && runId === session) {
     const previous = chain.length ? chain[chain.length - 1] : null;
     const floor = previous ? previous.bits : 0;
-    const phrase = $('seed').value;
+    const seedBytes = textEncoder.encode($('seed').value);
+    const parentDigest = previous ? Uint8Array.from(previous.digest) : new Uint8Array(32);
     const batch = Array.from({
-      length: 160
+      length: 256
     }, () => nonce++);
     const results = await Promise.all(batch.map(async n => {
-      const bytes = await digest(`${previous ? previous.hash : 'genesis'}|${phrase}|${n}`);
+      const bytes = await miningCandidateDigest(parentDigest, seedBytes, n);
       return {
         n,
-        digest: bytes,
+        digest: [...bytes],
         hash: toHex(bytes)
       };
     }));
