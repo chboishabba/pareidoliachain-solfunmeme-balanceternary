@@ -203,9 +203,10 @@ function sourceBytesFromGrid(grid) {
   return bytes;
 }
 
-// Exact producer map: the low half is the source-pair address; the high half
-// carries the balanced producer residual. Top/bottom exchange preserves
-// synthesis and negates residual, so it remains an explicit involution.
+// Exact producer map: the low half carries the raw source-pair bytes; the high
+// half carries a keyed affine mix of the source address and packed residual.
+// Top/bottom exchange preserves synthesis and negates residual, so it remains
+// an explicit involution.
 function exactBalancedProducerDigest(seedKey, grid) {
   const sourceBytes = sourceBytesFromGrid(grid);
   const source = sourcePairFromDigest(sourceBytes);
@@ -936,7 +937,9 @@ function drawOnGrid(event) {
   const bounds = canvas.getBoundingClientRect();
   const x = Math.max(0, Math.min(15, Math.floor((event.clientX - bounds.left) / bounds.width * 16)));
   const y = Math.max(0, Math.min(15, Math.floor((event.clientY - bounds.top) / bounds.height * 16)));
-  drawingTarget[y][Math.min(x, 15 - x)] = drawingPaintValue;
+  const sourceX = Math.min(x, 15 - x);
+  if (drawingTarget[y][sourceX] === drawingPaintValue) return;
+  drawingTarget[y][sourceX] = drawingPaintValue;
   paintDrawingCanvas();
   invalidateDrawingResult('Pattern changed. Resolve its balanced-ternary producer again.');
 }
