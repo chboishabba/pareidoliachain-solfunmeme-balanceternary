@@ -115,6 +115,12 @@ let drawingSearching = false;
 let drawingSession = 0;
 let drawingPaintValue = 1;
 
+// Array.prototype.map on a Uint8Array coerces the returned hex strings back
+// to bytes. Always materialize ordinary array values before joining.
+function toHex(bytes) {
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function loadBookmarks() {
   try {
     const saved = JSON.parse(localStorage.getItem(BOOK_KEY) || '[]');
@@ -171,8 +177,6 @@ function miningCandidateMessage(parentDigest, seedBytes, nonceValue) {
 async function miningCandidateDigest(parentDigest, seedBytes, nonceValue) {
   return digestBytes(miningCandidateMessage(parentDigest, seedBytes, nonceValue));
 }
-const toHex = bytes => bytes.map(byte => byte.toString(16).padStart(2, '0')).join('');
-
 const BALANCED_FIBRE_MODULUS = 1n << 128n;
 const BALANCED_FIBRE_MULTIPLIER = 0x9e3779b97f4a7c15f39cc0605cedc835n;
 
@@ -879,11 +883,17 @@ function loadDrawingBook() {
 function normalizeDrawing(value) {
   if (!value || !Array.isArray(value.grid) || value.grid.length !== 16 || value.grid.some(row => !Array.isArray(row) || row.length !== 8)) return null;
   const grid = value.grid.map(row => row.map(cell => cell ? 1 : 0));
+  const best = normalizeBlock(value.best);
+  if (best) {
+    const rawMatch = Number(value.best?.match);
+    best.match = Number.isFinite(rawMatch) ? rawMatch : 0;
+    if (typeof value.best?.n === 'string') best.n = value.best.n.slice(0, 80);
+  }
   return {
     id: typeof value.id === 'string' ? value.id.slice(0, 80) : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     name: typeof value.name === 'string' ? value.name.trim().slice(0, 48) || 'Untitled pattern' : 'Untitled pattern',
     grid,
-    best: normalizeBlock(value.best)
+    best
   };
 }
 
@@ -928,6 +938,7 @@ function drawOnGrid(event) {
   const y = Math.max(0, Math.min(15, Math.floor((event.clientY - bounds.top) / bounds.height * 16)));
   drawingTarget[y][Math.min(x, 15 - x)] = drawingPaintValue;
   paintDrawingCanvas();
+  invalidateDrawingResult('Pattern changed. Resolve its balanced-ternary producer again.');
 }
 
 function showDrawingBest() {
@@ -944,6 +955,18 @@ function showDrawingBest() {
   $('drawingHash').textContent = `0x${drawingBest.hash}`;
 }
 
+function invalidateDrawingResult(message) {
+  drawingSession++;
+  drawingBest = null;
+  drawingSearching = false;
+  $('findDrawing').classList.remove('is-mining');
+  $('findDrawing').querySelector('span:nth-child(2)').textContent = 'Find this pattern';
+  $('findDrawing').querySelector('.button-symbol').textContent = '▶';
+  $('drawingName').disabled = false;
+  showDrawingBest();
+  if (message) $('drawingStatus').textContent = message;
+}
+
 function drawingPayload(drawing) {
   return { type: 'drawing', name: drawing.name, grid: drawing.grid, best: drawing.best || null };
 }
@@ -951,9 +974,15 @@ function drawingPayload(drawing) {
 function openDrawingPayload(payload) {
   const normalized = normalizeDrawing({ name: payload.name, grid: payload.grid, best: payload.best, id: payload.id });
   if (!normalized) throw new Error('This drawing link is incomplete or damaged.');
+  invalidateDrawingResult();
   drawingTarget = normalized.grid;
   $('drawingName').value = normalized.name;
-  drawingBest = normalized.best ? { ...normalized.best, match: Number(payload.match) || 100 } : null;
+  if (normalized.best) {
+    const storedMatch = Number.isFinite(Number(normalized.best.match)) ? Number(normalized.best.match) : Number(payload.match);
+    drawingBest = { ...normalized.best, match: Number.isFinite(storedMatch) ? storedMatch : 0 };
+  } else {
+    drawingBest = null;
+  }
   paintDrawingCanvas();
   showDrawingBest();
   $('drawingSharePanel').hidden = true;
@@ -984,7 +1013,7 @@ function renderDrawingBook() {
     const note = document.createElement('small'); note.textContent = item.best ? `${item.best.hash.slice(0, 12)}… · saved pattern` : 'Named mirrored drawing';
     details.append(name, note);
     const open = document.createElement('button'); open.className = 'small-action'; open.type = 'button'; open.textContent = 'Open';
-    open.addEventListener('click', () => openDrawingPayload({ ...item, match: 0 }));
+    open.addEventListener('click', () => openDrawingPayload({ ...item, match: item.best?.match ?? 0 }));
     const share = document.createElement('button'); share.className = 'small-action'; share.type = 'button'; share.textContent = 'Share';
     share.addEventListener('click', () => shareNamedDrawing(item));
     const remove = document.createElement('button'); remove.className = 'small-action drawing-remove'; remove.type = 'button'; remove.textContent = 'Remove';
@@ -1006,6 +1035,7 @@ async function searchDrawing(runId) {
   if (!drawingSearching || runId !== drawingSession) return;
   const name = $('drawingName').value.trim() || 'Untitled pattern';
   const seedKey = Uint8Array.from(await digest(`balanced-producer-fibre-v1|${name}`));
+  if (!drawingSearching || runId !== drawingSession) return;
   const mapped = exactBalancedProducerDigest(seedKey, drawingTarget);
   drawingBest = {
     n: mapped.address.toString(),
@@ -1050,7 +1080,11 @@ $('drawMode').addEventListener('click', () => {
   $('drawMode').textContent = drawingPaintValue ? '✦ Draw' : '⌫ Erase';
   $('drawMode').setAttribute('aria-pressed', String(Boolean(drawingPaintValue)));
 });
-$('clearDrawing').addEventListener('click', () => { drawingTarget = Array.from({ length: 16 }, () => Array(8).fill(0)); paintDrawingCanvas(); });
+$('clearDrawing').addEventListener('click', () => {
+  drawingTarget = Array.from({ length: 16 }, () => Array(8).fill(0));
+  paintDrawingCanvas();
+  invalidateDrawingResult('Pattern cleared. Resolve its balanced-ternary producer again.');
+});
 $('findDrawing').addEventListener('click', () => setDrawingSearching(!drawingSearching));
 $('saveDrawing').addEventListener('click', () => {
   const item = currentDrawingRecord();
@@ -1071,7 +1105,9 @@ $('shareDrawingBook').addEventListener('click', () => {
   $('drawingStatus').textContent = 'Your named pattern book link is ready to copy.';
   $('drawingSharePanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
-$('drawingName').addEventListener('input', () => { if (!drawingSearching) $('drawingStatus').textContent = 'Name ready. Draw or resolve its balanced-ternary producer.'; });
+$('drawingName').addEventListener('input', () => {
+  invalidateDrawingResult('Name changed. Resolve its balanced-ternary producer again.');
+});
 paintDrawingCanvas();
 showDrawingBest();
 renderDrawingBook();
